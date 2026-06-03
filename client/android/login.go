@@ -124,6 +124,34 @@ func (a *Auth) loginWithSetupKeyAndSaveConfig(setupKey string, deviceName string
 	return profilemanager.WriteOutConfig(a.cfgPath, a.config)
 }
 
+func (a *Auth) LoginWithJWTAndSaveConfig(resultListener ErrListener, jwtToken string, deviceName string) {
+	go func() {
+		err := a.loginWithJWTAndSaveConfig(jwtToken, deviceName)
+		if err != nil {
+			resultListener.OnError(err)
+		} else {
+			resultListener.OnSuccess()
+		}
+	}()
+}
+
+func (a *Auth) loginWithJWTAndSaveConfig(jwtToken string, deviceName string) error {
+	authClient, err := auth.NewAuth(a.ctx, a.config.PrivateKey, a.config.ManagementURL, a.config)
+	if err != nil {
+		return fmt.Errorf("failed to create auth client: %v", err)
+	}
+	defer authClient.Close()
+
+	//nolint
+	ctxWithValues := context.WithValue(a.ctx, system.DeviceNameCtxKey, deviceName)
+	err, _ = authClient.Login(ctxWithValues, "", jwtToken)
+	if err != nil {
+		return fmt.Errorf("login failed: %v", err)
+	}
+
+	return profilemanager.WriteOutConfig(a.cfgPath, a.config)
+}
+
 // Login try register the client on the server
 func (a *Auth) Login(resultListener ErrListener, urlOpener URLOpener, isAndroidTV bool) {
 	go func() {
